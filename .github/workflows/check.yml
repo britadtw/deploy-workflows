@@ -1,6 +1,7 @@
 name: Check
 on:
   push:
+    branches: [main]     # 推 tag（v1）時不用再跑一次
   pull_request:
 permissions:
   contents: read
