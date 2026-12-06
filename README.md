@@ -6,7 +6,7 @@ britad 家用伺服器（`10.168.10.20`）共用的部署 action。在 self-host
 2. 舊容器改名成 `<name>__prev` 並停止，啟動新容器（`main_network`、`--restart unless-stopped`）
 3. 等 Docker HEALTHCHECK 變成 `healthy`（沒有 HEALTHCHECK 就要求穩定跑 15 秒）
 4. **成功**：刪掉舊容器；**失敗或被中斷**：刪掉新容器，舊容器改回原名重新啟動
-5. 只保留最近 `keep_images` 個版本的 image，build cache 限制在 `cache_max` 以內
+5. 只保留最近 `keep_images` 個版本的 image，清掉超過 `cache_max_age` 沒用過的 build cache
 6. 發 Telegram 通知（✅ 成功／↩️ 已退回／❌ 失敗），並寫進 Actions 的 job summary
 
 ## 用法
@@ -51,7 +51,7 @@ britad 家用伺服器（`10.168.10.20`）共用的部署 action。在 self-host
 | `restart` | `unless-stopped` | |
 | `health_timeout` | `90` | 秒 |
 | `keep_images` | `3` | 主機上保留的版本數 |
-| `cache_max` | `10GB` | build cache 上限，留空不清 |
+| `cache_max_age` | `720h` | 清掉多久沒用過的 build cache，留空不清（依大小上限在主機的 Docker 29 上清不動，所以改用時間） |
 | `telegram_bot_token` / `telegram_chat_id` | | 留空不通知 |
 
 輸出：`image`、`result`（`deployed` / `rolled_back` / `failed`）。

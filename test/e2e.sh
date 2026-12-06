@@ -18,7 +18,7 @@ deploy() { # $1 tag $2 VERSION $3 MODE
   DEPLOY_NETWORK=main_network DEPLOY_VOLUMES="$VOL:/data" \
   DEPLOY_RUN_ARGS=$'--add-host=host.docker.internal:host-gateway\n--env=E2E=1' \
   DEPLOY_BUILD_ARGS=$'VERSION='"$2"$'\nMODE='"$3" \
-  DEPLOY_HEALTH_TIMEOUT=30 DEPLOY_KEEP_IMAGES=2 DEPLOY_CACHE_MAX=1000GB \
+  DEPLOY_HEALTH_TIMEOUT=30 DEPLOY_KEEP_IMAGES=2 DEPLOY_CACHE_MAX_AGE=100000h \
   bash docker-deploy/deploy.sh >"/tmp/$NAME-$1.log" 2>&1
 }
 serving() { docker exec "$NAME" wget -qO- http://127.0.0.1:8080/ 2>/dev/null; }

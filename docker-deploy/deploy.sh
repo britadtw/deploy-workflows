@@ -2,7 +2,7 @@
 # britad 家用伺服器的 Docker 部署腳本。由 action.yml 呼叫，也可以在主機上直接跑（測試用）。
 # 流程：build → 舊容器改名停止 → 啟動新容器 → 等 healthy
 #       → 成功：刪掉舊容器；失敗：刪新容器、舊容器改回原名重新啟動
-#       → 清舊 image、限制 build cache → Telegram 通知
+#       → 清舊 image、清太久沒用的 build cache → Telegram 通知
 set -Eeuo pipefail
 
 NAME=${DEPLOY_NAME:?DEPLOY_NAME is required}
@@ -18,7 +18,7 @@ CONTEXT=${DEPLOY_CONTEXT:-.}
 RESTART=${DEPLOY_RESTART:-unless-stopped}
 HEALTH_TIMEOUT=${DEPLOY_HEALTH_TIMEOUT:-90}
 KEEP_IMAGES=${DEPLOY_KEEP_IMAGES:-3}
-CACHE_MAX=${DEPLOY_CACHE_MAX:-}
+CACHE_MAX_AGE=${DEPLOY_CACHE_MAX_AGE:-}
 TG_TOKEN=${DEPLOY_TELEGRAM_BOT_TOKEN:-}
 TG_CHAT=${DEPLOY_TELEGRAM_CHAT_ID:-}
 # 沒有 HEALTHCHECK 時，容器要穩定跑多久才算成功
@@ -236,9 +236,11 @@ while IFS= read -r tag; do
 done < <(docker images "$NAME" --format '{{.Tag}}')   # docker images 依建立時間新到舊
 docker image prune -f >/dev/null || true
 
-if [ -n "$CACHE_MAX" ]; then
-  log "限制 build cache 在 ${CACHE_MAX} 以內"
-  docker buildx prune --builder default -f --max-used-space "$CACHE_MAX" | tail -1 || warn 'build cache 清理失敗'
+if [ -n "$CACHE_MAX_AGE" ]; then
+  log "清除 ${CACHE_MAX_AGE} 以上沒用過的 build cache"
+  # 依大小上限（--max-used-space / --reserved-space）在 Docker 29 的 default builder 上清不動，
+  # 因為大部分 cache 和現有 image 共用；依最後使用時間清才有效。
+  docker builder prune --all -f --filter "until=${CACHE_MAX_AGE}" | tail -1 || warn 'build cache 清理失敗'
 fi
 
 log "完成：${IMAGE}"

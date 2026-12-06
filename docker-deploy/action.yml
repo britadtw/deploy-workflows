@@ -1,7 +1,7 @@
 name: Docker deploy (britad)
 description: >
   在家用伺服器 britad 的 self-hosted runner 上 build image、替換容器、等 healthy；
-  失敗自動退回上一版，清理舊 image 與 build cache，並發 Telegram 通知。
+  失敗自動退回上一版，清理舊 image 與太久沒用的 build cache，並發 Telegram 通知。
 
 inputs:
   name:
@@ -43,9 +43,9 @@ inputs:
   keep_images:
     description: 主機上保留最近幾個版本的 image（含這次）
     default: '3'
-  cache_max:
-    description: build cache 上限（docker buildx prune --max-used-space）；留空就不清
-    default: 10GB
+  cache_max_age:
+    description: 清掉多久沒用過的 build cache（docker builder prune --filter until=），例如 720h；留空就不清
+    default: 720h
   telegram_bot_token:
     description: Telegram bot token（傳 secrets.TELEGRAM_BOT_TOKEN）；留空就不通知
     default: ''
@@ -81,6 +81,6 @@ runs:
         DEPLOY_RESTART: ${{ inputs.restart }}
         DEPLOY_HEALTH_TIMEOUT: ${{ inputs.health_timeout }}
         DEPLOY_KEEP_IMAGES: ${{ inputs.keep_images }}
-        DEPLOY_CACHE_MAX: ${{ inputs.cache_max }}
+        DEPLOY_CACHE_MAX_AGE: ${{ inputs.cache_max_age }}
         DEPLOY_TELEGRAM_BOT_TOKEN: ${{ inputs.telegram_bot_token }}
         DEPLOY_TELEGRAM_CHAT_ID: ${{ inputs.telegram_chat_id }}
