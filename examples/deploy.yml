@@ -1,0 +1,50 @@
+# 複製到你的 repo：.github/workflows/deploy.yml，改 name / port / verify 的步驟
+#
+# verify：在 GitHub 的機器上跑測試（PR 也會跑）。安裝套件、跑測試都不在家用主機上執行。
+#         不用在這裡 docker build：主機上 build 失敗時舊容器完全不受影響。
+# deploy：只在 main 的 push 或手動觸發時，到家用主機 build 並替換容器，失敗自動退回上一版。
+#
+# repo 沒有任何測試或 lint（例如純靜態網站）的話，可以把 verify 整段刪掉，
+# 同時刪掉 deploy 的 `needs: verify` 和 on 底下的 `pull_request:`。
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest      # 不要改成 self-hosted：PR 的程式碼不能在家用主機上跑
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    concurrency:                # 同一個服務一次只部署一個，而且不要中途取消
+      group: deploy-foo
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: britadtw/deploy-workflows/docker-deploy@v1
+        with:
+          name: foo
+          host_port: '3513'     # 先確認沒被占用
+          app_port: '3000'
+          env_file: /opt/foo/.env            # 選用
+          volumes: |                         # 選用
+            foo-data:/app/data
+          telegram_bot_token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          telegram_chat_id: ${{ secrets.TELEGRAM_CHAT_ID }}

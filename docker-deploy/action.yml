@@ -1,0 +1,86 @@
+name: Docker deploy (britad)
+description: >
+  在家用伺服器 britad 的 self-hosted runner 上 build image、替換容器、等 healthy；
+  失敗自動退回上一版，清理舊 image 與 build cache，並發 Telegram 通知。
+
+inputs:
+  name:
+    description: 容器名稱 = image 名稱 = 子網域（小寫英數、-、_、.）
+    required: true
+  app_port:
+    description: 容器內 port（有 host_port 時必填）
+    default: ''
+  host_port:
+    description: 主機 port，例如 3513 或 127.0.0.1:3513；留空就不對外開 port（nginx 走 main_network）
+    default: ''
+  network:
+    description: Docker network；留空就不接
+    default: main_network
+  env_file:
+    description: 主機上的 env 檔，例如 /opt/foo/.env；有填但讀不到會直接失敗
+    default: ''
+  volumes:
+    description: 一行一個，`volume名稱:/容器路徑[:ro]`；named volume 會自動建立
+    default: ''
+  run_args:
+    description: 其他 docker run 參數，一行一個參數，例如 `--add-host=host.docker.internal:host-gateway`
+    default: ''
+  build_args:
+    description: 一行一個 `KEY=VALUE`（不要放機密，會留在 image 裡）
+    default: ''
+  dockerfile:
+    description: Dockerfile 路徑
+    default: Dockerfile
+  context:
+    description: build context
+    default: .
+  restart:
+    description: restart policy
+    default: unless-stopped
+  health_timeout:
+    description: 等 healthy 的秒數
+    default: '90'
+  keep_images:
+    description: 主機上保留最近幾個版本的 image（含這次）
+    default: '3'
+  cache_max:
+    description: build cache 上限（docker buildx prune --max-used-space）；留空就不清
+    default: 10GB
+  telegram_bot_token:
+    description: Telegram bot token（傳 secrets.TELEGRAM_BOT_TOKEN）；留空就不通知
+    default: ''
+  telegram_chat_id:
+    description: Telegram chat id（傳 secrets.TELEGRAM_CHAT_ID）
+    default: ''
+
+outputs:
+  image:
+    description: 這次 build 的 image（name:tag）
+    value: ${{ steps.deploy.outputs.image }}
+  result:
+    description: deployed / rolled_back / failed
+    value: ${{ steps.deploy.outputs.result }}
+
+runs:
+  using: composite
+  steps:
+    - id: deploy
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/deploy.sh"
+      env:
+        DEPLOY_NAME: ${{ inputs.name }}
+        DEPLOY_APP_PORT: ${{ inputs.app_port }}
+        DEPLOY_HOST_PORT: ${{ inputs.host_port }}
+        DEPLOY_NETWORK: ${{ inputs.network }}
+        DEPLOY_ENV_FILE: ${{ inputs.env_file }}
+        DEPLOY_VOLUMES: ${{ inputs.volumes }}
+        DEPLOY_RUN_ARGS: ${{ inputs.run_args }}
+        DEPLOY_BUILD_ARGS: ${{ inputs.build_args }}
+        DEPLOY_DOCKERFILE: ${{ inputs.dockerfile }}
+        DEPLOY_CONTEXT: ${{ inputs.context }}
+        DEPLOY_RESTART: ${{ inputs.restart }}
+        DEPLOY_HEALTH_TIMEOUT: ${{ inputs.health_timeout }}
+        DEPLOY_KEEP_IMAGES: ${{ inputs.keep_images }}
+        DEPLOY_CACHE_MAX: ${{ inputs.cache_max }}
+        DEPLOY_TELEGRAM_BOT_TOKEN: ${{ inputs.telegram_bot_token }}
+        DEPLOY_TELEGRAM_CHAT_ID: ${{ inputs.telegram_chat_id }}
