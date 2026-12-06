@@ -25,7 +25,7 @@ britad 家用伺服器（`10.168.10.20`）共用的部署 action。在 self-host
     runs-on: self-hosted
     concurrency: { group: deploy-foo, cancel-in-progress: false }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: britadtw/deploy-workflows/docker-deploy@v1
         with:
           name: foo
