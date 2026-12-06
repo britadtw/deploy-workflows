@@ -2,7 +2,7 @@
 # 在 britad 主機上跑：bash test/e2e.sh
 # 用 deploy-e2e-test 這個容器跑過「首次部署、更新、健康檢查失敗退回、啟動就掛退回、保留版本數」。
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 NAME=deploy-e2e-test
 VOL=deploy-e2e-test-data
 fails=0
