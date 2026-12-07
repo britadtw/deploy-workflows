@@ -9,6 +9,6 @@ jobs:
   lint:
     runs-on: ubuntu-latest      # 這個 repo 自己的檢查不要用 self-hosted
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: bash -n docker-deploy/deploy.sh test/e2e.sh
       - run: shellcheck -S warning docker-deploy/deploy.sh test/e2e.sh
