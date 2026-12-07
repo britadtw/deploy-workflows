@@ -17,7 +17,15 @@ inputs:
     description: Docker network；留空就不接
     default: main_network
   env_file:
-    description: 主機上的 env 檔，例如 /opt/foo/.env；有填但讀不到會直接失敗
+    description: 主機上的 env 檔，例如 /opt/foo/.env；有填但讀不到會直接失敗。一般機密請用 secret_env，這個留給不想放 GitHub 的機密
+    default: ''
+  env:
+    description: 不是機密的環境變數，一行一個 `KEY=VALUE`（例如 NODE_ENV=production）
+    default: ''
+  secret_env:
+    description: >
+      機密環境變數，一行一個 `KEY=<值>`，值用 workflow 裡的 secrets 帶入。部署時寫成權限 600 的暫存檔、docker run 後立刻刪除；
+      和 env_file 同名時以這裡為準。值不能跨行
     default: ''
   volumes:
     description: 一行一個，`volume名稱:/容器路徑[:ro]`；named volume 會自動建立
@@ -73,6 +81,8 @@ runs:
         DEPLOY_HOST_PORT: ${{ inputs.host_port }}
         DEPLOY_NETWORK: ${{ inputs.network }}
         DEPLOY_ENV_FILE: ${{ inputs.env_file }}
+        DEPLOY_ENV: ${{ inputs.env }}
+        DEPLOY_SECRET_ENV: ${{ inputs.secret_env }}
         DEPLOY_VOLUMES: ${{ inputs.volumes }}
         DEPLOY_RUN_ARGS: ${{ inputs.run_args }}
         DEPLOY_BUILD_ARGS: ${{ inputs.build_args }}

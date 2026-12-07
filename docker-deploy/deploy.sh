@@ -10,6 +10,8 @@ APP_PORT=${DEPLOY_APP_PORT:-}
 HOST_PORT=${DEPLOY_HOST_PORT:-}
 NETWORK=${DEPLOY_NETWORK:-}
 ENV_FILE=${DEPLOY_ENV_FILE:-}
+ENV_RAW=${DEPLOY_ENV:-}
+SECRET_ENV_RAW=${DEPLOY_SECRET_ENV:-}
 VOLUMES=${DEPLOY_VOLUMES:-}
 RUN_ARGS_RAW=${DEPLOY_RUN_ARGS:-}
 BUILD_ARGS_RAW=${DEPLOY_BUILD_ARGS:-}
@@ -33,6 +35,7 @@ DETAIL=''
 SWAPPED=0           # 舊容器已經改名停掉，還沒收尾
 HAD_PREV=0
 PREV_WAS_RUNNING=0
+SECRET_FILE=''      # secret_env 寫成的暫存 env 檔，docker run 後立刻刪除
 
 log() { printf '\n==> %s\n' "$*"; }
 warn() { echo "::warning::$*"; }
@@ -138,6 +141,7 @@ notify() {
 on_exit() {
   local code=$?
   trap - EXIT INT TERM
+  [ -n "$SECRET_FILE" ] && rm -f "$SECRET_FILE"
   if [ "$code" != 0 ] && [ "$SWAPPED" = 1 ]; then rollback || true; fi
   notify || true
   exit "$code"
@@ -167,6 +171,26 @@ RUN=(--name "$NAME" --restart "$RESTART"
 [ -n "$NETWORK" ] && RUN+=(--network "$NETWORK")
 [ -n "$HOST_PORT" ] && RUN+=(-p "${HOST_PORT}:${APP_PORT}")
 [ -n "$ENV_FILE" ] && RUN+=(--env-file "$ENV_FILE")
+
+valid_env_line() { [[ $1 =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; }
+n=0
+while IFS= read -r e; do
+  n=$((n + 1))
+  valid_env_line "$e" || { err "env 第 ${n} 行格式要是 KEY=VALUE"; exit 1; }
+  RUN+=(-e "$e")
+done < <(lines "$ENV_RAW")
+if [ -n "$SECRET_ENV_RAW" ]; then
+  # 寫成權限 600 的暫存檔再用 --env-file 傳，機密不會出現在 process 參數裡；docker run 後立刻刪除。
+  # 放在 env_file 之後，同名的變數以 secret_env 為準。錯誤訊息只講行號，不印內容。
+  SECRET_FILE=$(umask 077 && mktemp "${RUNNER_TEMP:-/tmp}/deploy-env.XXXXXX")
+  n=0
+  while IFS= read -r e; do
+    n=$((n + 1))
+    valid_env_line "$e" || { err "secret_env 第 ${n} 行格式要是 KEY=VALUE"; exit 1; }
+    printf '%s\n' "$e" >>"$SECRET_FILE"
+  done < <(lines "$SECRET_ENV_RAW")
+  RUN+=(--env-file "$SECRET_FILE")
+fi
 while IFS= read -r v; do
   src=${v%%:*}
   if [[ $src != /* && $src != .* ]]; then docker volume create "$src" >/dev/null; fi
@@ -206,7 +230,10 @@ if [ "$HAD_PREV" = 1 ]; then
   docker stop -t 30 "$PREV" >/dev/null
 fi
 
-if ! docker run -d "${RUN[@]}" "$IMAGE" >/dev/null; then
+run_ok=1
+docker run -d "${RUN[@]}" "$IMAGE" >/dev/null || run_ok=0
+if [ -n "$SECRET_FILE" ]; then rm -f "$SECRET_FILE"; SECRET_FILE=''; fi
+if [ "$run_ok" != 1 ]; then
   DETAIL='docker run 失敗。'
   exit 1
 fi

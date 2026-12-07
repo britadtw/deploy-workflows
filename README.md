@@ -43,7 +43,9 @@ britad 家用伺服器（`10.168.10.20`）共用的部署 action。在 self-host
 | `app_port` | | 容器內 port |
 | `host_port` | | 主機 port（`3513` 或 `127.0.0.1:3513`），留空不開 |
 | `network` | `main_network` | 留空不接 |
-| `env_file` | | 主機上的 env 檔；有填但讀不到會失敗 |
+| `env` | | 不是機密的環境變數，一行一個 `KEY=VALUE` |
+| `secret_env` | | 機密環境變數，一行一個 `KEY=${{ secrets.X }}`；寫成 600 暫存檔，`docker run` 後立刻刪除 |
+| `env_file` | | 主機上的 env 檔；有填但讀不到會失敗。只用在不想放 GitHub 的機密 |
 | `volumes` | | 一行一個 `名稱:/路徑[:ro]`，named volume 自動建立 |
 | `run_args` | | 其他 `docker run` 參數，一行一個，例如 `--add-host=host.docker.internal:host-gateway` |
 | `build_args` | | 一行一個 `KEY=VALUE`，**不要放機密** |
@@ -60,7 +62,13 @@ britad 家用伺服器（`10.168.10.20`）共用的部署 action。在 self-host
 
 - **Dockerfile 要有 `HEALTHCHECK`**，退回機制和主機的 host-health 監控都靠它
 - `deploy` job 一定要設 `concurrency` 且 `cancel-in-progress: false`，避免部署到一半被取消
-- 機密放 `env_file`（主機上 `/opt/<name>/.env`，權限 600）或 GitHub secrets，不要用 `build_args`
+- **環境變數放哪裡**：
+  - 一般機密（`DATABASE_URL`、`NEXTAUTH_SECRET`、OAuth key…）→ GitHub repo secrets，用 `secret_env` 傳
+  - 多個服務共用的機密（Telegram）→ org secrets
+  - 不是機密的設定（`NODE_ENV`、公開網址）→ 直接寫在 `env`
+  - 外流代價特別高、不想放 GitHub 的（例如券商帳號）→ 主機上的 `env_file`
+  - **不要用 `build_args` 傳機密**，會留在 image 裡
+- `secret_env` 的值不能跨行（docker env 檔的限制），也不能有前後空白
 - Telegram secret：`britadtw` org 設成 org secret；個人帳號的 repo 要在 repo 自己設
 - 這個 repo 是 public，裡面不能有任何機密
 - 改 `deploy.sh` 後先在主機上跑 `bash test/e2e.sh`，再發新版

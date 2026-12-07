@@ -41,9 +41,13 @@ jobs:
       - uses: britadtw/deploy-workflows/docker-deploy@v1
         with:
           name: foo
-          host_port: '3513'     # 先確認沒被占用
+          host_port: '3515'     # 先確認沒被占用
           app_port: '3000'
-          env_file: /opt/foo/.env            # 選用
+          env: |                             # 選用：不是機密的設定
+            NODE_ENV=production
+          secret_env: |                      # 選用：機密放 repo secrets
+            DATABASE_URL=${{ secrets.DATABASE_URL }}
+          # env_file: /opt/foo/.env          # 只用在不想放 GitHub 的機密
           volumes: |                         # 選用
             foo-data:/app/data
           telegram_bot_token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
